@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Bingo Pro</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root { --bg: #0a0a0a; --glass: rgba(255, 255, 255, 0.05); --gold: #ffcc00; --red: #ff4d4d; }
+        body { background: var(--bg); color: #fff; font-family: 'Segoe UI', sans-serif; text-align: center; margin: 0; padding: 15px; }
+        
+        #loader { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 9999; cursor: pointer; }
+        #loader h1 { font-size: 5rem; color: var(--gold); animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.1); opacity: 0.7; } 100% { transform: scale(1); opacity: 1; } }
+
+        .app-title { font-size: 1.5rem; color: var(--gold); font-weight: bold; letter-spacing: 2px; margin-bottom: 5px; }
+        #display { font-size: 5rem; font-weight: 800; color: var(--gold); margin: 0 0 10px 0; }
+        
+        /* Tabela Centralizada */
+        .container-bingo { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; max-width: 450px; margin: 0 auto 20px auto; align-items: center; justify-items: center; }
+        .col-header { color: var(--gold); font-weight: bold; font-size: 1.2rem; margin-bottom: 8px; }
+        .bola { width: 40px; height: 40px; border-radius: 5px; background: #1a1a1a; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; border: 1px solid #333; }
+        .sorteada { background: var(--red) !important; color: #fff; box-shadow: 0 0 10px var(--red); }
+        
+        .controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 15px; }
+        button { padding: 10px 20px; cursor: pointer; border-radius: 8px; border: none; font-weight: 600; background: var(--glass); color: white; backdrop-filter: blur(5px); }
+        .btn-main { background: var(--gold); color: #000; font-size: 1.2rem; width: 100%; max-width: 450px; margin-bottom: 15px; }
+        .vel-btn.active { background: var(--gold); color: #000; }
+    </style>
+</head>
+<body>
+
+    <div id="loader" onclick="this.style.display='none'"><h1>BINGO</h1></div>
+
+    <div class="app-title">BINGO</div>
+    <div id="display">-</div>
+
+    <button class="btn-main" onclick="sortear()">SORTEAR</button>
+
+    <div class="container-bingo" id="grid"></div>
+
+    <div class="controls">
+        <button id="btnAuto" onclick="toggleAuto()">Auto: OFF</button>
+        <button style="border: 1px solid var(--red)" onclick="alertaArmado()">⚠️ Armado</button>
+        <button style="border: 1px solid var(--gold)" onclick="celebrar()">🎉 Quase!</button>
+        <button onclick="location.reload()">Reset</button>
+    </div>
+
+    <div class="controls">
+        <button class="vel-btn" onclick="setVel(5000, this)">Lento</button>
+        <button class="vel-btn active" onclick="setVel(2500, this)">Médio</button>
+        <button class="vel-btn" onclick="setVel(1200, this)">Rápido</button>
+    </div>
+
+    <script>
+        let disp = Array.from({length: 75}, (_, i) => i + 1), auto = false, timer, speed = 2500;
+        const letras = ['B', 'I', 'N', 'G', 'O'];
+
+        const grid = document.getElementById('grid');
+        letras.forEach(letra => grid.innerHTML += `<div class="col-header">${letra}</div>`);
+        for(let i=1; i<=75; i++) grid.innerHTML += `<div class="bola" id="b${i}">${i}</div>`;
+
+        let vozSelecionada = null;
+        window.speechSynthesis.onvoiceschanged = () => {
+            const vozes = window.speechSynthesis.getVoices();
+            vozSelecionada = vozes.find(v => v.lang === 'pt-BR' && (v.name.includes('Male') || v.name.includes('Daniel'))) || vozes.find(v => v.lang === 'pt-BR');
+        };
+
+        function falar(t, f = false) {
+            if(f) window.speechSynthesis.cancel();
+            const m = new SpeechSynthesisUtterance(t);
+            m.lang = 'pt-BR';
+            if(vozSelecionada) m.voice = vozSelecionada;
+            window.speechSynthesis.speak(m);
+        }
+
+        async function sortear() {
+            if(disp.length === 0) return alert("Fim do jogo!");
+            const i = Math.floor(Math.random() * disp.length);
+            const num = disp.splice(i, 1)[0];
+            const letra = letras[Math.floor((num-1)/15)];
+            
+            document.getElementById('b'+num).classList.add('sorteada');
+            document.getElementById('display').innerText = `${letra} ${num}`;
+            
+            if(num % 10 === 0) await falar("Agora é de rombo!");
+            falar(`${letra} ${num}`);
+        }
+
+        function setVel(ms, btn) {
+            speed = ms;
+            document.querySelectorAll('.vel-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            if(auto) { clearInterval(timer); timer = setInterval(sortear, speed); }
+        }
+
+        function toggleAuto() {
+            auto = !auto;
+            document.getElementById('btnAuto').innerText = auto ? "Auto: ON" : "Auto: OFF";
+            if(auto) timer = setInterval(sortear, speed);
+            else clearInterval(timer);
+        }
+
+        function celebrar() { confetti({particleCount: 150, colors: ['#ffcc00']}); falar("Atenção, temos jogador quase batendo!", true); }
+        function alertaArmado() { falar("Atenção, já temos gente armada aí!", true); }
+    </script>
+</body>
+</html>
